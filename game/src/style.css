@@ -1,0 +1,40 @@
+/* Lantern Tide page shell: the canvas is the game; this only frames it. */
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background: #0d2432 radial-gradient(1200px 600px at 50% -10%, #1d4459 0%, #0d2432 62%);
+  font-family: "Segoe UI", system-ui, sans-serif;
+}
+
+#stage {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 18px;
+}
+
+#game {
+  width: min(1280px, 96vw);
+  aspect-ratio: 16 / 9;
+  height: auto;
+  border-radius: 14px;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(232, 179, 75, 0.35);
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#fallback {
+  margin: 0;
+  color: #a9c8d4;
+  font-size: 14px;
+  text-align: center;
+}
