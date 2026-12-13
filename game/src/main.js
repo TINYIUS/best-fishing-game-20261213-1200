@@ -2,7 +2,7 @@
 
 import { VIEW, SPOTS, BAITS, RODS, LINES, DAY_END } from './config.js';
 import { makeRng, seedFromUrl } from './rng.js';
-import { createState, newDay, say, recordCatch, sellCreel, phase } from './state.js';
+import { createState, newDay, say, recordCatch, sellCreel, phase, tickFrenzy } from './state.js';
 import { drawBackdrop, drawWater, drawSpotDressing, drawDockAndAngler, Particles } from './scene.js';
 import { Fishing } from './fishing.js';
 import {
@@ -37,6 +37,13 @@ const fishing = new Fishing(state, particles, onFishingEvent);
 const staged = stageShot(shotName, state, fishing, particles);
 if (staged) titleAlpha = 0;
 
+function breakStreak() {
+  if (state.streak >= 3) {
+    fishing.floatText(`Streak ×${state.streak} lost`, 640, 210, '#ff9a7a', 26);
+  }
+  state.streak = 0;
+}
+
 function onFishingEvent(name, data = {}) {
   switch (name) {
     case 'chargeStart': ensureAudio(); titleDismissed = true; sfx.castCharge(); break;
@@ -46,7 +53,10 @@ function onFishingEvent(name, data = {}) {
     case 'bite': sfx.bite(); break;
     case 'hooked':
       sfx.hook();
-      say(state, `Hooked — a ${data.species.name}! Play it gently.`, 2.6, now);
+      if (data.perfect) sfx.catchChime(3);
+      say(state, data.perfect
+        ? `Perfect hook — a ${data.species.name}, already winded!`
+        : `Hooked — a ${data.species.name}! Play it gently.`, 2.6, now);
       break;
     case 'telegraph': break;
     case 'surge': sfx.surge(); break;
@@ -54,19 +64,23 @@ function onFishingEvent(name, data = {}) {
     case 'reelClick': sfx.reelClick(); break;
     case 'snap':
       sfx.snap();
+      breakStreak();
       say(state, `The line snapped! The ${data.species.name} keeps the bait.`, 3.6, now);
       break;
     case 'escaped':
       sfx.escape();
+      breakStreak();
       say(state, `It threw the hook and is gone.`, 3.2, now);
       break;
     case 'scared':
       sfx.escape();
+      breakStreak();
       say(state, `Too soon — you scared the ${data.species.name} off.`, 3.2, now);
       break;
     case 'reelIn': say(state, 'Reeled in. The water settles.', 2.2, now); break;
     case 'missed':
       sfx.escape();
+      breakStreak();
       say(state, data.stolen
         ? `Too slow — the ${data.species.name} took your bait.`
         : `Too slow — the ${data.species.name} slipped away.`, 3.4, now);
@@ -82,7 +96,13 @@ function onFishingEvent(name, data = {}) {
       sfx.land();
       const result = recordCatch(state, data.species, data.kg);
       sfx.catchChime(data.species.rarity);
-      if (result.orderPaid > 0) setTimeout(() => sfx.coin(), 350);
+      if (result.orderPaid > 0 || result.streakBonus > 0) setTimeout(() => sfx.coin(), 350);
+      if (result.trophy) {
+        fishing.floatText('TROPHY!', 300, 190, '#ffd76a', 40);
+        particles.sparkle(190, 220, 26, '#ffd76a');
+      } else if (result.streak >= 3) {
+        fishing.floatText(`Streak ×${result.streak}`, 300, 190, '#ffb36b', 30);
+      }
       catchCard = { species: data.species, kg: data.kg, ...result, age: 0 };
       break;
     }
@@ -197,6 +217,7 @@ const input = new Input(canvas,
     if (code === 'Digit1') changeSpot(SPOTS[0]);
     else if (code === 'Digit2') changeSpot(SPOTS[1]);
     else if (code === 'Digit3') changeSpot(SPOTS[2]);
+    else if (code === 'Digit4') changeSpot(SPOTS[3]);
     else if (code === 'KeyQ') cycleBait();
     else if (code === 'KeyB') { state.panel = state.panel === 'shop' ? null : 'shop'; sfx.ui(); if (!state.panel) maybeDayEnd(); }
     else if (code === 'KeyL') { state.panel = state.panel === 'log' ? null : 'log'; sfx.ui(); if (!state.panel) maybeDayEnd(); }
@@ -226,6 +247,15 @@ function frame(ts) {
     fishing.updateAmbient(dt, now);
     particles.update(dt);
   } else if (!state.panel) {
+    const frenzyEvent = tickFrenzy(state, dt);
+    if (frenzyEvent === 'start') {
+      sfx.frenzy();
+      fishing.floatText('FEEDING FRENZY!', 640, 190, '#ffd76a', 44);
+      say(state, 'The lake erupts — everything is feeding! Cast now!', 4, now);
+      for (let i = 0; i < 6; i++) particles.splash(420 + i * 130, 302, 16, 1.1);
+    } else if (frenzyEvent === 'end') {
+      say(state, 'The frenzy settles. The lake breathes again.', 3.4, now);
+    }
     fishing.update(dt, frameInput, now);
     particles.update(dt);
     maybeDayEnd();

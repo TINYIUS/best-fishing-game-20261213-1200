@@ -23,6 +23,11 @@ export function createState(rng) {
     orderDone: false,
     message: '',
     messageUntil: 0,
+    streak: 0,            // fish landed back to back without a loss
+    bestStreak: 0,
+    frenzyLeft: 0,        // seconds of feeding frenzy remaining
+    frenzyIn: 75,         // seconds until the lake erupts again
+    trophies: 0,          // trophy-class fish landed, all time
     panel: null,          // null | 'log' | 'shop' | 'help' | 'ledger'
     shopTab: 'bait',
     paused: false,
@@ -39,6 +44,9 @@ export function newDay(state, first = false) {
   state.orderDone = false;
   state.order = makeOrder(state);
   state.panel = null;
+  state.streak = 0;
+  state.frenzyLeft = 0;
+  state.frenzyIn = state.rng.range(80, 130);
 }
 
 function makeOrder(state) {
@@ -79,16 +87,29 @@ export function useBait(state) {
   if (def.consumable) state.baitCounts[state.bait] = Math.max(0, state.baitCounts[state.bait] - 1);
 }
 
+export function isTrophy(species, kg) {
+  // The top slice of a species' weight range is trophy class.
+  return kg >= species.maxKg * 0.85;
+}
+
 export function recordCatch(state, species, kg) {
-  const value = Math.max(1, Math.round(kg * species.valueKg));
-  const entry = state.log[species.id] || { count: 0, bestKg: 0 };
+  const trophy = isTrophy(species, kg);
+  const value = Math.max(1, Math.round(kg * species.valueKg * (trophy ? 1.6 : 1)));
+  const entry = state.log[species.id] || { count: 0, bestKg: 0, trophies: 0 };
   const isNew = entry.count === 0;
   const isBest = kg > entry.bestKg;
   entry.count += 1;
   entry.bestKg = Math.max(entry.bestKg, kg);
+  if (trophy) { entry.trophies = (entry.trophies || 0) + 1; state.trophies += 1; }
   state.log[species.id] = entry;
-  state.creel.push({ species, kg, value });
+  state.creel.push({ species, kg, value, trophy });
   state.totalCaught += 1;
+  // A landing streak pays a tip from the inn, capped at +50%.
+  state.streak += 1;
+  state.bestStreak = Math.max(state.bestStreak, state.streak);
+  const streakBonus = state.streak >= 2
+    ? Math.round(value * Math.min(5, state.streak - 1) * 0.1) : 0;
+  if (streakBonus > 0) state.coins += streakBonus;
   let orderPaid = 0;
   if (state.order && !state.orderDone && state.order.species.id === species.id) {
     state.order.got += 1;
@@ -98,7 +119,27 @@ export function recordCatch(state, species, kg) {
       state.coins += orderPaid;
     }
   }
-  return { value, isNew, isBest, orderPaid };
+  return { value, isNew, isBest, orderPaid, trophy, streak: state.streak, streakBonus };
+}
+
+// The lake erupts now and then: for a short window everything bites,
+// and the big ones come up to feed. Returns 'start' | 'end' | null.
+export function tickFrenzy(state, dt) {
+  if (state.frenzyLeft > 0) {
+    state.frenzyLeft -= dt;
+    if (state.frenzyLeft <= 0) {
+      state.frenzyLeft = 0;
+      state.frenzyIn = state.rng.range(105, 165);
+      return 'end';
+    }
+    return null;
+  }
+  state.frenzyIn -= dt;
+  if (state.frenzyIn <= 0) {
+    state.frenzyLeft = 35;
+    return 'start';
+  }
+  return null;
 }
 
 export function creelValue(state) {

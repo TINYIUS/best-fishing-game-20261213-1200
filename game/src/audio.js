@@ -116,4 +116,12 @@ export const sfx = {
     tone(f * 1.1, 0.08, { gain: 0.03, slideTo: f * 0.9, delay: 0.12 });
   },
   frog() { tone(150, 0.16, { type: 'triangle', gain: 0.07, slideTo: 110 }); },
+  frenzy() {
+    // A rising arpeggio over churning water: the lake just woke up.
+    noiseBurst(0.9, { gain: 0.22, freq: 700, slideTo: 1800 });
+    for (let i = 0; i < 6; i++) {
+      tone(392 * Math.pow(1.335, i), 0.34, { type: 'triangle', gain: 0.15, delay: i * 0.09 });
+    }
+    tone(1568, 0.6, { type: 'triangle', gain: 0.14, delay: 0.58 });
+  },
 };

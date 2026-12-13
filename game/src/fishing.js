@@ -26,23 +26,38 @@ export class Fishing {
     this.seedAmbient();
     this.landing = null;     // fish flying to the creel
     this.message = null;     // {text, x, y, until}
+    this.floaters = [];      // rising judgement text: PERFECT HOOK, TROPHY…
+    this.jumpers = [];       // ambient fish breaking the surface
+    this.jumperTimer = 2.5;
   }
+
+  floatText(text, x, y, colour = '#ffd76a', size = 30) {
+    this.floaters.push({ text, x, y, colour, size, life: 0, max: 1.5 });
+  }
+
+  get frenzy() { return this.state.frenzyLeft > 0; }
 
   seedAmbient() {
     const rng = this.state.rng;
     this.ambient = [];
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 11; i++) {
       this.ambient.push({
-        species: rng.pick(SPECIES.slice(0, 8)),
-        x: rng.range(320, 1240),
-        depth: rng.range(0.18, 0.82),
+        species: rng.pick(SPECIES.slice(0, 10)),
+        x: rng.range(300, 1240),
+        depth: rng.range(0.12, 0.85),
         dir: rng.chance(0.5) ? 1 : -1,
-        speed: rng.range(14, 38),
+        speed: rng.range(16, 44),
         tail: rng.range(0, 6),
-        kg: rng.range(0.1, 0.9),
+        kg: rng.range(0.15, 1.5),
         wobble: rng.range(0, 6),
       });
     }
+    // One old shadow cruises the deep water, gold-flecked and unhurried.
+    this.ambient.push({
+      species: SPECIES[SPECIES.length - 1],
+      x: rng.range(700, 1100), depth: 0.78, dir: -1,
+      speed: 11, tail: 0, kg: 6.4, wobble: 2, shadow: true,
+    });
   }
 
   view() {
@@ -145,6 +160,8 @@ export class Fishing {
       let w = baitW * (6 - sp.rarity) * (6 - sp.rarity);
       if (this.castFraction > 0.66 && sp.maxKg > 1.5) w *= 1.7; // far water, bigger fish
       if (this.castFraction < 0.3 && sp.maxKg > 2) w *= 0.35;
+      if (this.frenzy && sp.rarity >= 3) w *= 2.6; // the big ones come up to feed
+      if (s.spot.id === 'wreck' && sp.maxKg > 2) w *= 1.5; // heavy fish shelter in the hull
       pairs.push([sp, w]);
     }
     if (!pairs.length) return null;
@@ -153,7 +170,7 @@ export class Fishing {
 
   scheduleBiter() {
     const s = this.state;
-    const activity = s.weather.bite;
+    const activity = s.weather.bite * (this.frenzy ? 2.4 : 1);
     this.waitTimer = s.rng.range(1.6, 4.6) / activity;
     this.biter = null;
   }
@@ -171,7 +188,8 @@ export class Fishing {
         this.waitTimer = 2.6;
       }
       return;    }
-    const kg = species.minKg + (species.maxKg - species.minKg) * Math.pow(s.rng.next(), 1.55);
+    const roll = Math.pow(s.rng.next(), this.frenzy ? 0.95 : 1.55);
+    const kg = species.minKg + (species.maxKg - species.minKg) * roll;
     const fromRight = s.rng.chance(0.75);
     this.biter = {
       species, kg,
@@ -252,6 +270,7 @@ export class Fishing {
   startBite() {
     this.mode = 'bite';
     this.biteTimer = this.biter.species.biteWindow;
+    this.biteWindowTotal = this.biteTimer;
     this.bobber.y = SURF + 13;
     this.particles.splash(this.bobber.x, SURF, 18, 1);
     this.onEvent('bite', { species: this.biter.species });
@@ -265,7 +284,10 @@ export class Fishing {
     f.y += (SURF + 30 - f.y) * Math.min(1, dt * 8);
     this.bobber.y = SURF + 13 + Math.sin(f.tail * 2) * 2;
     if (input.pressed) {
-      this.hookFish();
+      // Striking in the first slice of the window sets the hook deep:
+      // the fish starts the fight already winded.
+      const perfect = this.biteTimer > (this.biteWindowTotal || 1) * 0.62;
+      this.hookFish(perfect);
       return;
     }
     this.biteTimer -= dt;
@@ -278,15 +300,15 @@ export class Fishing {
     }
   }
 
-  hookFish() {
+  hookFish(perfect = false) {
     const f = this.biter;
     useBait(this.state);
     this.hooked = {
-      species: f.species, kg: f.kg,
+      species: f.species, kg: f.kg, perfect,
       dist: Math.max(120, this.bobber.x - DOCK_EDGE),
       depth: 0.35 + this.state.spot.depth * 0.4,
       tension: 26, overTime: 0,
-      stamina: 0.55 + f.kg * 0.32,
+      stamina: (0.55 + f.kg * 0.32) * (perfect ? 0.62 : 1),
       stage: 'calm', stageTimer: this.state.rng.range(0.8, 1.6),
       tail: f.tail, angle: Math.PI, mouth: 1,
       x: f.x, y: f.y, leapT: -1, reeling: false,
@@ -294,8 +316,12 @@ export class Fishing {
     };
     this.biter = null;
     this.mode = 'fighting';
-    this.particles.splash(this.bobber.x, SURF, 22, 1.15);
-    this.onEvent('hooked', { species: f.species, kg: f.kg });
+    this.particles.splash(this.bobber.x, SURF, perfect ? 36 : 22, perfect ? 1.5 : 1.15);
+    if (perfect) {
+      this.floatText('PERFECT HOOK!', this.bobber.x, SURF - 96, '#ffd76a', 34);
+      this.particles.sparkle(this.bobber.x, SURF - 30, 18, '#ffd76a');
+    }
+    this.onEvent('hooked', { species: f.species, kg: f.kg, perfect });
   }
 
   updateFight(dt, input, now) {
@@ -388,6 +414,9 @@ export class Fishing {
         const lt = h.leapT;
         h.y = SURF - Math.sin(lt * Math.PI) * (86 + sp.strength * 26);
         h.angle = Math.cos(lt * Math.PI) * -0.85 - 0.15;
+        // A sheet of spray trails the leap.
+        if (Math.random() < dt * 42) this.particles.splash(h.x, SURF, 3, 0.75);
+        if (Math.random() < dt * 16) this.particles.sparkle(h.x, h.y + 16, 2, '#cfeaff');
       }
     } else {
       h.y = swimY;
@@ -430,37 +459,73 @@ export class Fishing {
   }
 
   updateAmbient(dt, now) {
+    const hurry = this.frenzy ? 2.1 : 1;
     for (const f of this.ambient) {
-      f.tail += dt * 6;
-      f.x += f.dir * f.speed * dt;
+      f.tail += dt * 6 * hurry;
+      f.x += f.dir * f.speed * hurry * dt;
       if (f.x > 1300) { f.x = -30; f.dir = 1; }
       if (f.x < -40) { f.x = 1310; f.dir = -1; }
       f.y = SURF + 60 + f.depth * (VIEW.h - SURF - 150) + Math.sin(now * 0.9 + f.wobble) * 13;
     }
+    // Fish break the surface — often in a frenzy, now and then at dawn/dusk.
+    this.jumperTimer -= dt;
+    const phase = phaseAt(this.state.hour).id;
+    const jumpy = this.frenzy || phase === 'dawn' || phase === 'dusk';
+    if (this.jumperTimer <= 0) {
+      this.jumperTimer = this.frenzy ? this.state.rng.range(0.5, 1.4) : this.state.rng.range(2.5, 6);
+      if (jumpy) {
+        const sp = this.state.rng.pick(SPECIES.slice(0, 9));
+        this.jumpers.push({
+          species: sp, kg: this.state.rng.range(0.3, 1.6),
+          x: this.state.rng.range(420, 1180), t: 0,
+          dir: this.state.rng.chance(0.5) ? 1 : -1,
+          height: this.state.rng.range(46, 92),
+        });
+        this.particles.splash(this.jumpers[this.jumpers.length - 1].x, SURF, 12, 0.85);
+      }
+    }
+    for (const j of this.jumpers) j.t += dt / 0.72;
+    this.jumpers = this.jumpers.filter((j) => j.t < 1);
+    for (const fl of this.floaters) { fl.life += dt; fl.y -= dt * 34; }
+    this.floaters = this.floaters.filter((fl) => fl.life < fl.max);
   }
 
   // --- drawing -------------------------------------------------------------
   draw(ctx, pal, t, tip) {
-    // Ambient fish, dimmer with depth and night.
+    // Ambient fish, dimmer with depth and night — but present: the lake
+    // should look inhabited at a glance.
     for (const f of this.ambient) {
-      const alpha = (0.30 - f.depth * 0.14) * (1 - pal.night * 0.45);
-      drawFish(ctx, f.species, f.x, f.y, Math.min(96, fishLengthPx(f.kg) * 0.58),
-        f.dir > 0 ? 0 : Math.PI, { tailPhase: f.tail, alpha, flip: f.dir < 0 });
+      const alpha = (0.52 - f.depth * 0.24) * (1 - pal.night * 0.4);
+      drawFish(ctx, f.species, f.x, f.y, Math.min(150, fishLengthPx(f.kg) * 0.78),
+        f.dir > 0 ? 0 : Math.PI,
+        { tailPhase: f.tail, alpha, flip: f.dir < 0, aura: f.shadow ? 'gold' : null });
+    }
+
+    // Ambient jumpers arcing out of the surface.
+    for (const j of this.jumpers) {
+      const x = j.x + j.dir * j.t * 64;
+      const y = SURF - Math.sin(j.t * Math.PI) * j.height;
+      const angle = Math.cos(j.t * Math.PI) * -0.8 * j.dir + (j.dir < 0 ? Math.PI : 0);
+      drawFish(ctx, j.species, x, y, fishLengthPx(j.kg) * 0.92, angle,
+        { tailPhase: t * 15, mouthOpen: 0.5, flip: j.dir < 0 });
     }
 
     // The approaching / nibbling fish.
     if (this.biter && (this.mode === 'waiting' || this.mode === 'bite')) {
       const f = this.biter;
-      drawFish(ctx, f.species, f.x, f.y, fishLengthPx(f.kg), f.angle,
-        { tailPhase: f.tail, mouthOpen: f.mouth, flip: Math.cos(f.angle) < 0 });
+      drawFish(ctx, f.species, f.x, f.y, fishLengthPx(f.kg) * 1.14, f.angle,
+        { tailPhase: f.tail, mouthOpen: f.mouth, flip: Math.cos(f.angle) < 0,
+          aura: f.species.rarity >= 4 ? 'gold' : null });
     }
 
     // The hooked fish.
     if (this.hooked) {
       const h = this.hooked;
       const thrash = h.stage === 'surge' ? Math.sin(t * 22) * 0.1 : 0;
-      drawFish(ctx, h.species, h.x, h.y, fishLengthPx(h.kg), h.angle + thrash,
-        { tailPhase: h.tail, mouthOpen: 0.85, flip: Math.cos(h.angle) < 0 });
+      const trophy = h.kg >= h.species.maxKg * 0.85;
+      drawFish(ctx, h.species, h.x, h.y, fishLengthPx(h.kg) * 1.16, h.angle + thrash,
+        { tailPhase: h.tail, mouthOpen: 0.85, flip: Math.cos(h.angle) < 0,
+          aura: trophy || h.species.rarity >= 4 ? 'gold' : null });
       if (h.stage === 'telegraph') this.drawMark(ctx, h.x, Math.min(h.y, SURF) - 58, '!', '#ffd76a', t);
     }
 
@@ -480,6 +545,35 @@ export class Fishing {
     }
     if (this.mode === 'bite') {
       this.drawMark(ctx, this.bobber.x, SURF - 62, '!', '#ffdf6b', t, 1.5);
+      // The strike window as a closing ring: gold while a perfect
+      // hook is still on, red as the moment dies.
+      const frac = Math.max(0, this.biteTimer / (this.biteWindowTotal || 1));
+      ctx.save();
+      ctx.strokeStyle = frac > 0.62 ? '#ffd76a' : frac > 0.3 ? '#ffb36b' : '#ff6a55';
+      ctx.lineWidth = 4;
+      ctx.globalAlpha = 0.9;
+      ctx.beginPath();
+      ctx.ellipse(this.bobber.x, SURF + 4, 16 + frac * 46, (16 + frac * 46) * 0.3, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Rising judgement text.
+    for (const fl of this.floaters) {
+      const k = fl.life / fl.max;
+      const pop = fl.life < 0.16 ? 0.7 + (fl.life / 0.16) * 0.45 : 1.15 - k * 0.15;
+      ctx.save();
+      ctx.translate(fl.x, fl.y);
+      ctx.scale(pop, pop);
+      ctx.globalAlpha = k > 0.65 ? 1 - (k - 0.65) / 0.35 : 1;
+      ctx.font = `900 ${fl.size}px Georgia, serif`;
+      ctx.textAlign = 'center';
+      ctx.lineWidth = 7;
+      ctx.strokeStyle = 'rgba(24,36,48,0.88)';
+      ctx.strokeText(fl.text, 0, 0);
+      ctx.fillStyle = fl.colour;
+      ctx.fillText(fl.text, 0, 0);
+      ctx.restore();
     }
   }
 

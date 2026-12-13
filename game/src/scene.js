@@ -80,6 +80,34 @@ export function drawBackdrop(ctx, state, t) {
 
   drawSunMoon(ctx, state, pal);
   drawClouds(ctx, state, pal, t);
+  drawBirds(ctx, state, pal, t);
+
+  // Snow-capped peaks behind everything, pale with distance.
+  ctx.fillStyle = mix(pal.hill, '#e8f0f4', 0.45 - pal.night * 0.3);
+  ctx.globalAlpha = 0.5;
+  const peaks = [[90, 168], [300, 205], [520, 150], [760, 196], [990, 158], [1200, 188]];
+  ctx.beginPath();
+  ctx.moveTo(-40, SURF);
+  for (const [px, ph] of peaks) {
+    ctx.lineTo(px - 130, SURF);
+    ctx.lineTo(px, SURF - ph);
+    ctx.lineTo(px + 130, SURF);
+  }
+  ctx.lineTo(W + 40, SURF);
+  ctx.closePath(); ctx.fill();
+  ctx.globalAlpha = 0.85;
+  ctx.fillStyle = mix('#ffffff', '#aebdd4', pal.night * 0.7 + pal.duskGlow * 0.3);
+  for (const [px, ph] of peaks) {
+    ctx.beginPath();
+    ctx.moveTo(px - 26, SURF - ph + 34);
+    ctx.lineTo(px, SURF - ph);
+    ctx.lineTo(px + 26, SURF - ph + 34);
+    ctx.lineTo(px + 10, SURF - ph + 26);
+    ctx.lineTo(px, SURF - ph + 36);
+    ctx.lineTo(px - 12, SURF - ph + 25);
+    ctx.closePath(); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
 
   // Far hills, two layers.
   ctx.fillStyle = pal.hill;
@@ -123,7 +151,39 @@ export function drawBackdrop(ctx, state, t) {
   ctx.fillStyle = `rgba(255,205,110,${Math.min(1, lit)})`;
   ctx.fillRect(cx + 9, cy - 18, 9, 10);
   ctx.fillRect(cx + 27, cy - 18, 9, 10);
+
+  // Mist bands drifting over the far shore, thickest at dawn.
+  const mist = 0.10 + (state.hour < 8.5 ? 0.16 : 0) + pal.night * 0.08;
+  for (let i = 0; i < 3; i++) {
+    const my = SURF - 26 - i * 26;
+    const off = Math.sin(t * 0.07 + i * 2.2) * 60;
+    const grad = ctx.createLinearGradient(0, my - 14, 0, my + 14);
+    grad.addColorStop(0, 'rgba(240,248,252,0)');
+    grad.addColorStop(0.5, `rgba(240,248,252,${mist})`);
+    grad.addColorStop(1, 'rgba(240,248,252,0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(off - 80, my - 14, W + 160, 28);
+  }
   return pal;
+}
+
+function drawBirds(ctx, state, pal, t) {
+  if (pal.night > 0.4 || state.weather.id === 'rain') return;
+  ctx.strokeStyle = `rgba(30,44,58,${0.55 * (1 - pal.night)})`;
+  ctx.lineWidth = 2.2;
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 6; i++) {
+    const speed = 16 + i * 3;
+    const x = ((i * 263 + t * speed) % (W + 240)) - 120;
+    const y = 66 + (i % 3) * 30 + Math.sin(t * 0.9 + i * 1.8) * 7;
+    const flap = Math.sin(t * 7 + i * 2.4) * 5;
+    const s = 9 + (i % 3) * 2.5;
+    ctx.beginPath();
+    ctx.moveTo(x - s, y - flap);
+    ctx.quadraticCurveTo(x - s * 0.4, y + 2, x, y);
+    ctx.quadraticCurveTo(x + s * 0.4, y + 2, x + s, y - flap);
+    ctx.stroke();
+  }
 }
 
 function drawSunMoon(ctx, state, pal) {
@@ -199,6 +259,50 @@ export function drawWater(ctx, state, pal, t) {
   }
 
   drawLakeBed(ctx, state, pal, t);
+
+  // Caustic light nets crawling over the bed and the lower water.
+  const caustic = 0.10 * (1 - pal.night * 0.8);
+  if (caustic > 0.015) {
+    ctx.strokeStyle = `rgba(200,240,255,${caustic})`;
+    ctx.lineWidth = 2;
+    for (let row = 0; row < 5; row++) {
+      const y = SURF + 120 + row * 62;
+      ctx.beginPath();
+      for (let x = 220; x <= W; x += 36) {
+        const yy = y + Math.sin(x * 0.02 + t * 1.7 + row * 1.9) * 7;
+        if (x === 220) ctx.moveTo(x, yy); else ctx.lineTo(x, yy);
+      }
+      ctx.stroke();
+    }
+  }
+
+  // Slow bubbles rising from the weeds and the wreck.
+  ctx.strokeStyle = 'rgba(220,245,255,0.5)';
+  ctx.lineWidth = 1.3;
+  for (let i = 0; i < 26; i++) {
+    const bx = 300 + PLANTS[i % PLANTS.length] * (W - 380);
+    const cycle = (t * (0.05 + (i % 5) * 0.012) + i * 0.37) % 1;
+    const by = H - 60 - cycle * (H - SURF - 110);
+    const r = 1.6 + (i % 4) * 0.9 + cycle * 1.6;
+    ctx.globalAlpha = 0.5 * Math.sin(cycle * Math.PI);
+    ctx.beginPath();
+    ctx.arc(bx + Math.sin(t * 1.4 + i * 2.6) * 6, by, r, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+
+  // A feeding frenzy sets the whole surface glittering gold.
+  if (state.frenzyLeft > 0) {
+    for (let i = 0; i < 46; i++) {
+      const x = (i * 149 + Math.floor(t * 3) * 83) % W;
+      const y = SURF + 4 + (i % 6) * 9;
+      const tw = Math.abs(Math.sin(t * 5 + i * 2.7));
+      ctx.fillStyle = `rgba(255,214,110,${0.25 + tw * 0.6})`;
+      ctx.beginPath();
+      ctx.ellipse(x, y, 5 + tw * 9, 1.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
 
   // Surface skin: bright line + moving glints.
   ctx.fillStyle = 'rgba(255,255,255,0.55)';
@@ -395,7 +499,7 @@ export function drawSpotDressing(ctx, state, pal, t) {
       ctx.ellipse(W + dx, SURF + dy, r * 1.25, r * 0.62, 0, 0, Math.PI * 2);
       ctx.fill();
     }
-  } else {
+  } else if (state.spot.id === 'pier') {
     // Lantern Pier: posts marching into the water, lanterns lit at dusk.
     for (let i = 0; i < 5; i++) {
       const x = 420 + i * 185;
@@ -423,6 +527,9 @@ export function drawSpotDressing(ctx, state, pal, t) {
     }
   }
 
+  if (state.spot.id === 'wreck') drawWreck(ctx, state, pal, t);
+  drawForeground(ctx, state, pal, t);
+
   // Fireflies at dusk and night.
   const ff = Math.max(pal.duskGlow, pal.night);
   if (ff > 0.05) {
@@ -436,6 +543,117 @@ export function drawSpotDressing(ctx, state, pal, t) {
       ctx.beginPath(); ctx.arc(x, y, 7, 0, Math.PI * 2); ctx.fill();
     }
   }
+}
+
+// The Sunken Wreck: a broken hull the heavy fish call home.
+function drawWreck(ctx, state, pal, t) {
+  const bedY = H - 26 - state.spot.depth * 30;
+  ctx.save();
+  ctx.translate(900, bedY - 40);
+  ctx.rotate(0.045);
+  const hull = mix('#5c4630', '#14100c', 0.25 + pal.night * 0.55);
+  const hullDark = mix('#3e2f20', '#0c0906', 0.25 + pal.night * 0.55);
+  // Hull shell, bow up to the right.
+  ctx.fillStyle = hull;
+  ctx.beginPath();
+  ctx.moveTo(-240, 34);
+  ctx.quadraticCurveTo(-250, -34, -196, -52);
+  ctx.lineTo(150, -38);
+  ctx.quadraticCurveTo(238, -30, 262, -84);
+  ctx.quadraticCurveTo(268, -30, 226, 22);
+  ctx.quadraticCurveTo(120, 52, -60, 50);
+  ctx.quadraticCurveTo(-190, 48, -240, 34);
+  ctx.closePath(); ctx.fill();
+  // Plank seams.
+  ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+  ctx.lineWidth = 2.4;
+  for (let i = 0; i < 4; i++) {
+    ctx.beginPath();
+    ctx.moveTo(-232, 18 - i * 17);
+    ctx.quadraticCurveTo(0, 34 - i * 17, 232, -6 - i * 15);
+    ctx.stroke();
+  }
+  // Exposed ribs where the planking rotted away.
+  ctx.strokeStyle = hullDark;
+  ctx.lineWidth = 7;
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 5; i++) {
+    const rx = -150 + i * 62;
+    ctx.beginPath();
+    ctx.moveTo(rx, 40);
+    ctx.quadraticCurveTo(rx + 8, -26, rx + 30, -62 - (i % 2) * 14);
+    ctx.stroke();
+  }
+  // A dark hold mouth, and something glinting inside it.
+  ctx.fillStyle = 'rgba(4,12,18,0.88)';
+  ctx.beginPath();
+  ctx.ellipse(66, 2, 74, 30, -0.05, 0, Math.PI * 2);
+  ctx.fill();
+  const glint = 0.4 + 0.6 * Math.abs(Math.sin(t * 1.8));
+  ctx.fillStyle = `rgba(255,214,110,${0.75 * glint})`;
+  for (const [gx, gy, gr] of [[30, 14, 5], [58, 20, 6.5], [88, 13, 5], [72, 24, 4.4], [44, 24, 4]]) {
+    ctx.beginPath(); ctx.arc(gx, gy, gr, 0, Math.PI * 2); ctx.fill();
+  }
+  // Broken mast leaning over the hold, tattered sail remnant.
+  ctx.strokeStyle = hullDark;
+  ctx.lineWidth = 8;
+  ctx.beginPath();
+  ctx.moveTo(-40, -44);
+  ctx.quadraticCurveTo(-66, -150, -118, -206);
+  ctx.stroke();
+  ctx.fillStyle = mix('rgba(232,222,196,0.75)', 'rgba(70,76,96,0.75)', pal.night * 0.7);
+  ctx.beginPath();
+  ctx.moveTo(-104, -196);
+  ctx.quadraticCurveTo(-52, -168 + Math.sin(t * 1.6) * 5, -58, -118);
+  ctx.quadraticCurveTo(-84, -140, -88, -104);
+  ctx.quadraticCurveTo(-96, -150, -104, -196);
+  ctx.closePath(); ctx.fill();
+  // Anchor half-buried beside the bow.
+  ctx.strokeStyle = mix('#5d6a72', '#1a242c', pal.night * 0.6);
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.moveTo(300, 44); ctx.lineTo(300, -16);
+  ctx.moveTo(278, -2); ctx.lineTo(322, -2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(300, 22, 30, Math.PI * 0.12, Math.PI * 0.88);
+  ctx.stroke();
+  ctx.restore();
+}
+
+// Dark foreground reeds framing the corners, so the lake has depth.
+function drawForeground(ctx, state, pal, t) {
+  const dark = mix('#1e3a2c', '#0a1410', 0.35 + pal.night * 0.5);
+  ctx.strokeStyle = dark;
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 15; i++) {
+    const left = i < 8;
+    const x = left ? 8 + i * 17 : W - 8 - (i - 8) * 19;
+    const hgt = 120 + PLANTS[i % PLANTS.length] * 150;
+    const sway = Math.sin(t * 0.9 + i * 1.6) * 7;
+    ctx.lineWidth = 6.5;
+    ctx.beginPath();
+    ctx.moveTo(x, H + 6);
+    ctx.quadraticCurveTo(x + sway * 0.4, H - hgt * 0.6, x + sway, H - hgt);
+    ctx.stroke();
+    ctx.lineWidth = 3.4;
+    ctx.beginPath();
+    ctx.moveTo(x + 9, H + 6);
+    ctx.quadraticCurveTo(x + 9 - sway * 0.3, H - hgt * 0.45, x + 9 - sway * 0.7, H - hgt * 0.74);
+    ctx.stroke();
+    if (i % 3 === 0) {
+      ctx.fillStyle = dark;
+      ctx.beginPath();
+      ctx.ellipse(x + sway, H - hgt - 12, 5.5, 17, sway * 0.02, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  // A soft vignette pulls the eye to the water.
+  const vig = ctx.createRadialGradient(W / 2, H / 2, H * 0.42, W / 2, H / 2, H * 0.95);
+  vig.addColorStop(0, 'rgba(4,14,20,0)');
+  vig.addColorStop(1, 'rgba(4,14,20,0.30)');
+  ctx.fillStyle = vig;
+  ctx.fillRect(0, 0, W, H);
 }
 
 export function drawLantern(ctx, x, y, pal, t, seed = 0) {
@@ -499,8 +717,99 @@ export function drawDockAndAngler(ctx, state, pal, t, view) {
   ctx.fillRect(252, deckY - 118, 30, 6);
   drawLantern(ctx, 274, deckY - 100, pal, t, 3);
 
+  // String lights sagging from the post to a shorter pole by the creel.
+  ctx.fillStyle = mix('#4c3826', '#1e150e', pal.night * 0.6);
+  ctx.fillRect(18, deckY - 92, 7, 86);
+  const lit = Math.min(1, 0.25 + pal.duskGlow * 0.85 + pal.night);
+  ctx.strokeStyle = 'rgba(30,24,18,0.75)';
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.moveTo(21, deckY - 92);
+  ctx.quadraticCurveTo(138, deckY - 58, 256, deckY - 114);
+  ctx.stroke();
+  for (let i = 1; i < 9; i++) {
+    const k = i / 9;
+    const bx = (1 - k) * (1 - k) * 21 + 2 * (1 - k) * k * 138 + k * k * 256;
+    const by = (1 - k) * (1 - k) * (deckY - 92) + 2 * (1 - k) * k * (deckY - 58) + k * k * (deckY - 114);
+    const bulbGlow = ctx.createRadialGradient(bx, by + 7, 1, bx, by + 7, 17);
+    bulbGlow.addColorStop(0, `rgba(255,214,130,${0.75 * lit})`);
+    bulbGlow.addColorStop(1, 'rgba(255,200,110,0)');
+    ctx.fillStyle = bulbGlow;
+    ctx.beginPath(); ctx.arc(bx, by + 7, 17, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = i % 2 ? '#ffd76a' : '#ffb36b';
+    ctx.globalAlpha = 0.45 + lit * 0.55;
+    ctx.beginPath(); ctx.arc(bx, by + 7, 3.6, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+
+  drawDockCat(ctx, pal, t, deckY);
   drawAngler(ctx, state, pal, t, view);
   return rodTip(view);
+}
+
+// Miso the dock cat, supervising. She has seen every fish you missed.
+function drawDockCat(ctx, pal, t, deckY) {
+  const x = 206, y = deckY - 9;
+  const fur = mix('#e8e2d4', '#6a6a72', pal.night * 0.5);
+  const patch = mix('#d98a4b', '#6e4526', pal.night * 0.5);
+  ctx.save();
+  ctx.translate(x, y);
+  // Tail curling round her paws, tip flicking.
+  ctx.strokeStyle = patch;
+  ctx.lineWidth = 6;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-14, -4);
+  ctx.quadraticCurveTo(-30, -2, -26, -16 + Math.sin(t * 2.3) * 3);
+  ctx.stroke();
+  // Sitting body.
+  ctx.fillStyle = fur;
+  ctx.beginPath();
+  ctx.ellipse(0, -17, 15, 19, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = patch;
+  ctx.beginPath();
+  ctx.ellipse(-7, -24, 8, 11, 0.4, 0, Math.PI * 2);
+  ctx.fill();
+  // Front legs and paws.
+  ctx.fillStyle = fur;
+  ctx.fillRect(3, -18, 6, 17);
+  ctx.fillRect(11, -18, 6, 17);
+  ctx.beginPath(); ctx.ellipse(6, -1.5, 6, 3, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(15, -1.5, 6, 3, 0, 0, Math.PI * 2); ctx.fill();
+  // Head, ears, face turned toward the water.
+  ctx.beginPath(); ctx.arc(6, -42, 12.5, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = patch;
+  ctx.beginPath();
+  ctx.moveTo(-4, -50); ctx.lineTo(-6, -63); ctx.lineTo(4, -54); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = fur;
+  ctx.beginPath();
+  ctx.moveTo(10, -53); ctx.lineTo(15, -64); ctx.lineTo(19, -51); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = 'rgba(240,160,170,0.8)';
+  ctx.beginPath();
+  ctx.moveTo(12.5, -54); ctx.lineTo(15, -60); ctx.lineTo(17, -53); ctx.closePath(); ctx.fill();
+  const blink = Math.sin(t * 0.7) > 0.97 ? 0.15 : 1;
+  ctx.fillStyle = '#24303a';
+  ctx.beginPath(); ctx.ellipse(12, -43, 1.9, 2.6 * blink, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#d97b8a';
+  ctx.beginPath(); ctx.arc(17.5, -38.5, 1.7, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = 'rgba(60,60,66,0.65)';
+  ctx.lineWidth = 1.1;
+  for (const dy of [-2.5, 0.5, 3.5]) {
+    ctx.beginPath();
+    ctx.moveTo(15, -38 + dy * 0.6);
+    ctx.lineTo(27, -39 + dy);
+    ctx.stroke();
+  }
+  // A little bell collar.
+  ctx.strokeStyle = '#c65b3f';
+  ctx.lineWidth = 3.4;
+  ctx.beginPath();
+  ctx.arc(6, -35, 10.5, Math.PI * 0.15, Math.PI * 0.85);
+  ctx.stroke();
+  ctx.fillStyle = '#ffd76a';
+  ctx.beginPath(); ctx.arc(12, -26.5, 3.2, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
 }
 
 export function rodTip(view) {

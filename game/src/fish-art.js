@@ -70,7 +70,7 @@ function drawPattern(ctx, sp, L, D, silhouette) {
 
 // Draws one fish centred at (x, y), head pointing +x before rotation.
 export function drawFish(ctx, sp, x, y, length, angle = 0, opts = {}) {
-  const { tailPhase = 0, silhouette = false, alpha = 1, mouthOpen = 0, flip = false } = opts;
+  const { tailPhase = 0, silhouette = false, alpha = 1, mouthOpen = 0, flip = false, aura = null } = opts;
   const shape = SHAPES[sp.shape] || SHAPES.perch;
   const L = length;
   const D = L * shape.depth;
@@ -93,6 +93,28 @@ export function drawFish(ctx, sp, x, y, length, angle = 0, opts = {}) {
     ctx.beginPath(); ctx.arc(0, 0, L * 0.85, 0, Math.PI * 2); ctx.fill();
   }
 
+  // Trophy and legendary fish carry a slow golden halo.
+  if (!silhouette && aura === 'gold') {
+    const halo = ctx.createRadialGradient(0, 0, L * 0.08, 0, 0, L * 0.95);
+    halo.addColorStop(0, 'rgba(255,214,110,0.42)');
+    halo.addColorStop(0.55, 'rgba(255,190,80,0.16)');
+    halo.addColorStop(1, 'rgba(255,190,80,0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath(); ctx.arc(0, 0, L * 0.95, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,230,160,0.95)';
+    for (let i = 0; i < 7; i++) {
+      const a = tailPhase * 0.7 + i * 0.9;
+      const sx = Math.cos(a) * L * 0.52, sy = Math.sin(a * 1.3) * D * 0.72;
+      const r = Math.max(1.6, L * 0.016) * (0.7 + 0.5 * Math.abs(Math.sin(tailPhase * 2 + i * 2.1)));
+      ctx.beginPath();
+      ctx.moveTo(sx, sy - r * 2.2); ctx.lineTo(sx + r * 0.7, sy - r * 0.7);
+      ctx.lineTo(sx + r * 2.2, sy); ctx.lineTo(sx + r * 0.7, sy + r * 0.7);
+      ctx.lineTo(sx, sy + r * 2.2); ctx.lineTo(sx - r * 0.7, sy + r * 0.7);
+      ctx.lineTo(sx - r * 2.2, sy); ctx.lineTo(sx - r * 0.7, sy - r * 0.7);
+      ctx.closePath(); ctx.fill();
+    }
+  }
+
   // Tail fin, wagging behind the body.
   ctx.save();
   ctx.translate(-L * 0.48, 0);
@@ -104,6 +126,16 @@ export function drawFish(ctx, sp, x, y, length, angle = 0, opts = {}) {
   ctx.quadraticCurveTo(-L * shape.tail * 0.72, 0, -L * shape.tail, D * 0.58);
   ctx.quadraticCurveTo(-L * shape.tail * 0.7, D * 0.52, 0, 0);
   ctx.fill();
+  if (!silhouette) {
+    ctx.strokeStyle = 'rgba(18,38,48,0.35)';
+    ctx.lineWidth = Math.max(1, L * 0.009);
+    for (let i = -2; i <= 2; i++) {
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.quadraticCurveTo(-L * shape.tail * 0.6, D * 0.2 * i, -L * shape.tail * 0.96, D * 0.27 * i);
+      ctx.stroke();
+    }
+  }
   ctx.restore();
 
   // Dorsal fin.
@@ -144,6 +176,28 @@ export function drawFish(ctx, sp, x, y, length, angle = 0, opts = {}) {
     ctx.beginPath();
     ctx.ellipse(L * 0.02, -D * 0.24, L * 0.4, D * 0.2, -0.06, 0, Math.PI * 2);
     ctx.fill();
+    // Overlapping scale arcs and a lateral line, so the flank reads
+    // as a fish and not a balloon.
+    ctx.globalAlpha = 0.20;
+    ctx.strokeStyle = 'rgba(18,38,48,0.85)';
+    ctx.lineWidth = Math.max(1, L * 0.008);
+    const rows = 4, cols = 7, sr = L * 0.055;
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const sx = L * 0.3 - c * L * 0.105 - (r % 2) * sr * 0.6;
+        const sy = -D * 0.3 + r * D * 0.2;
+        ctx.beginPath();
+        ctx.arc(sx, sy, sr, Math.PI * 0.15, Math.PI * 0.95);
+        ctx.stroke();
+      }
+    }
+    ctx.globalAlpha = 0.4;
+    ctx.strokeStyle = sp.accent;
+    ctx.lineWidth = Math.max(1.2, L * 0.011);
+    ctx.beginPath();
+    ctx.moveTo(L * 0.34, -D * 0.04);
+    ctx.quadraticCurveTo(0, D * 0.06, -L * 0.46, 0);
+    ctx.stroke();
     ctx.restore();
   }
 
