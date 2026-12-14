@@ -25,6 +25,7 @@ export function createState(rng) {
     messageUntil: 0,
     streak: 0,            // fish landed back to back without a loss
     bestStreak: 0,
+    luckySpot: SPOTS[2],  // today's Lucky Lantern water: rare fish gather there
     frenzyLeft: 0,        // seconds of feeding frenzy remaining
     frenzyIn: 75,         // seconds until the lake erupts again
     trophies: 0,          // trophy-class fish landed, all time
@@ -43,6 +44,7 @@ export function newDay(state, first = false) {
   state.creel = [];
   state.orderDone = false;
   state.order = makeOrder(state);
+  state.luckySpot = state.rng.pick(SPOTS);
   state.panel = null;
   state.streak = 0;
   state.frenzyLeft = 0;

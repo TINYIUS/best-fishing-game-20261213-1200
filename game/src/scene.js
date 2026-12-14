@@ -7,13 +7,13 @@ const W = VIEW.w, H = VIEW.h, SURF = VIEW.surfaceY;
 
 // Palette keyframes across the day; colours lerp between neighbours.
 const SKY_KEYS = [
-  { h: 6.0, top: '#7d86b8', mid: '#e8a37c', low: '#ffd9a0', water: '#4a7d8c', deep: '#1d4453', hill: '#5d6b8a', shore: '#49655a', sun: '#ffb36b' },
+  { h: 6.0, top: '#6a74c4', mid: '#f08a5e', low: '#ffd98a', water: '#3d8aa0', deep: '#1a4a5c', hill: '#55649a', shore: '#41655a', sun: '#ffb36b' },
   { h: 8.5, top: '#6db3e8', mid: '#a8d4f0', low: '#e8f4e2', water: '#3f8fae', deep: '#1a4a63', hill: '#6b93a8', shore: '#4d7a5c', sun: '#fff3c4' },
   { h: 12.5, top: '#4fa8e8', mid: '#9fd8f4', low: '#e6f7ee', water: '#35a3c4', deep: '#14506e', hill: '#5d93ad', shore: '#47855f', sun: '#fffbe8' },
   { h: 15.5, top: '#5aa4dc', mid: '#a5cfe8', low: '#f2e8c8', water: '#3a94b4', deep: '#184c66', hill: '#628aa3', shore: '#4a7d5a', sun: '#ffedb8' },
-  { h: 18.0, top: '#5a5a9e', mid: '#d97b6c', low: '#ffc98a', water: '#3d6d8a', deep: '#17384c', hill: '#4c5278', shore: '#3c5a4e', sun: '#ff9a52' },
-  { h: 19.8, top: '#1c2a52', mid: '#3a4a7d', low: '#7d6a8f', water: '#274b66', deep: '#0d2438', hill: '#2c3757', shore: '#273f3a', sun: '#f4ead0' },
-  { h: 22.0, top: '#101c3d', mid: '#26355e', low: '#4a4a72', water: '#1d3d56', deep: '#081a2a', hill: '#1f2a47', shore: '#1d332f', sun: '#f4ead0' },
+  { h: 18.0, top: '#4c4cae', mid: '#e86a5a', low: '#ffd08a', water: '#2f7d9e', deep: '#143c54', hill: '#454e8a', shore: '#35604e', sun: '#ff9a52' },
+  { h: 19.8, top: '#1c2a5e', mid: '#3f529a', low: '#8a6a9e', water: '#2a5a7d', deep: '#0e2c44', hill: '#2c3a66', shore: '#24473c', sun: '#f4ead0' },
+  { h: 22.0, top: '#101c46', mid: '#2a3c6e', low: '#54548a', water: '#224c6e', deep: '#0a2036', hill: '#1f2c52', shore: '#1d3a32', sun: '#f4ead0' },
 ];
 
 function hexRgb(colour) {
@@ -301,6 +301,43 @@ export function drawWater(ctx, state, pal, t) {
       ctx.beginPath();
       ctx.ellipse(x, y, 5 + tw * 9, 1.8, 0, 0, Math.PI * 2);
       ctx.fill();
+    }
+  }
+
+  // Lucky Lantern water: a golden pool where the rare ones gather today.
+  if (state.luckySpot && state.spot.id === state.luckySpot.id) {
+    const pulse = 0.75 + 0.25 * Math.sin(t * 2.4);
+    const pool = ctx.createRadialGradient(820, SURF + 66, 30, 820, SURF + 66, 430);
+    pool.addColorStop(0, `rgba(255,205,100,${0.34 * pulse})`);
+    pool.addColorStop(0.55, `rgba(255,180,80,${0.16 * pulse})`);
+    pool.addColorStop(1, 'rgba(255,180,80,0)');
+    ctx.fillStyle = pool;
+    ctx.beginPath();
+    ctx.ellipse(820, SURF + 66, 430, 128, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Little paper lanterns drifting on the lucky water.
+    for (let i = 0; i < 5; i++) {
+      const lx = 560 + i * 150 + Math.sin(t * 0.7 + i * 2.2) * 16;
+      const ly = SURF + 12 + (i % 3) * 15 + Math.sin(t * 1.6 + i * 1.7) * 2.4;
+      const halo = ctx.createRadialGradient(lx, ly, 2, lx, ly, 44);
+      halo.addColorStop(0, 'rgba(255,220,140,0.85)');
+      halo.addColorStop(1, 'rgba(255,200,100,0)');
+      ctx.fillStyle = halo;
+      ctx.beginPath(); ctx.arc(lx, ly, 44, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffdf9e';
+      ctx.beginPath(); ctx.ellipse(lx, ly, 11, 8.5, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(180,110,40,0.8)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.ellipse(lx, ly, 11, 8.5, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(lx - 11, ly); ctx.lineTo(lx + 11, ly); ctx.stroke();
+      // Reflection streak under each lantern.
+      ctx.fillStyle = 'rgba(255,210,120,0.35)';
+      for (let r = 0; r < 4; r++) {
+        const rw = 16 - r * 2.6;
+        ctx.beginPath();
+        ctx.ellipse(lx + Math.sin(t * 2.6 + i + r) * 3, ly + 13 + r * 9, rw, 1.7, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
   }
 

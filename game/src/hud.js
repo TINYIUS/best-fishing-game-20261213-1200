@@ -166,8 +166,9 @@ export function drawBottomBar(ctx, state, fishing) {
     roundRect(ctx, x, y + 10, wdt, 34, 9);
     ctx.fillStyle = active ? 'rgba(232,179,75,0.92)' : 'rgba(244,234,210,0.13)';
     ctx.fill();
-    text(ctx, `${spot.key}  ${spot.name}`, x + wdt / 2, y + 32, {
-      align: 'center', colour: active ? '#2c2110' : INK,
+    const lucky = state.luckySpot && state.luckySpot.id === spot.id;
+    text(ctx, `${lucky ? '★ ' : ''}${spot.key}  ${spot.name}`, x + wdt / 2, y + 32, {
+      align: 'center', colour: active ? '#2c2110' : (lucky ? '#ffd76a' : INK),
       font: '700 14px "Segoe UI", sans-serif',
     });
     x += wdt + 8;
@@ -374,7 +375,7 @@ export function drawCatchCard(ctx, card, t) {
   if (!card) return;
   const { species, kg, value, isNew, isBest, orderPaid, trophy, streak, streakBonus } = card;
   const wdt = 430, hgt = 252;
-  const x = W - wdt - 36, y = 92;
+  const x = W - wdt - 36, y = 104;
   const slide = Math.min(1, card.age / 0.32);
   const ease = 1 - Math.pow(1 - slide, 3);
   ctx.save();
@@ -440,7 +441,7 @@ export function drawCatchCard(ctx, card, t) {
     });
   }
   if (orderPaid > 0) {
-    text(ctx, `Inn order complete! +${orderPaid}c bonus`, x + wdt - 24, y + 226, {
+    text(ctx, `Order complete! +${orderPaid}c`, x + wdt - 24, y + 226, {
       align: 'right', colour: '#9fd8a8', font: '700 15.5px "Segoe UI", sans-serif',
     });
   }
@@ -779,7 +780,7 @@ function drawHelpPanel(ctx, state) {
     ['Bite', 'Fish approach the bait and nibble first: the bobber dips, … shows. Striking then scares them. When the bobber plunges and ! flashes, press SPACE at once — strike while the ring is gold for a PERFECT HOOK that winds the fish.'],
     ['Fight', 'Hold to reel, release to give line. Tension climbs while you wind — faster in a surge. A shaking fish is about to surge; a jumping fish spikes the line if you keep winding. Pin the tension in the red and the line snaps.'],
     ['Spots & hours', 'Keys 1–4 move between Reed Shallows, Deep Channel, Lantern Pier and the Sunken Wreck, where heavy fish shelter. Species keep hours: dawn and dusk feed, night belongs to the glowing ones. Rain wakes the lake.'],
-    ['Frenzy & streaks', 'Now and then the lake erupts in a feeding frenzy: everything bites, and the big ones rise. Land fish back to back to build a streak — the inn tips up to +50%. Trophy-class fish (gold halo) are worth ×1.6.'],
+    ['Frenzy & streaks', 'Now and then the lake erupts in a feeding frenzy: everything bites, and the big ones rise. Land fish back to back to build a streak — the inn tips up to +50%. Trophy-class fish (gold halo) are worth ×1.6. Each day one spot is ★ Lucky Lantern water, where rare fish gather under drifting lanterns.'],
     ['Bait', 'Q cycles bait. Worms for the shallows, shrimp for fine mouths, glow grubs after dark, the golden spoon for pike.'],
     ['Day', 'The day runs 06:00–22:00. Sell the creel at the tackle shop (B), fill the catch log (L), and finish the inn order for a bonus.'],
   ];

@@ -36,6 +36,7 @@ window.addEventListener('error', (e) => { lastError = String(e.message || e.erro
 const fishing = new Fishing(state, particles, onFishingEvent);
 const staged = stageShot(shotName, state, fishing, particles);
 if (staged) titleAlpha = 0;
+if (staged && state.shotCatchCard) catchCard = state.shotCatchCard;
 
 function breakStreak() {
   if (state.streak >= 3) {
@@ -122,7 +123,9 @@ function changeSpot(spot) {
   state.spot = spot;
   state.hour = Math.min(DAY_END, state.hour + 0.5);
   fishing.seedAmbient();
-  say(state, `${spot.name} — ${spot.note}`, 3.6, now);
+  say(state, state.luckySpot && spot.id === state.luckySpot.id
+    ? `★ ${spot.name} — today's Lucky Lantern water. Rare fish gather under the lights!`
+    : `${spot.name} — ${spot.note}`, 3.6, now);
   sfx.ui();
   maybeDayEnd();
 }
@@ -306,6 +309,6 @@ function draw() {
 }
 
 if (!staged) {
-  say(state, `Day 1 — ${state.weather.name}. The inn wants ${state.order.count} × ${state.order.species.name} (+${state.order.bonus}c).`, 5.5, 0);
+  say(state, `Day 1 — ${state.weather.name}. The inn wants ${state.order.count} × ${state.order.species.name} (+${state.order.bonus}c). ★ marks today's Lucky Lantern water.`, 5.5, 0);
 }
 requestAnimationFrame(frame);

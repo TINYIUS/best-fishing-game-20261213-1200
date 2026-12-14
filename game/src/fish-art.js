@@ -171,11 +171,20 @@ export function drawFish(ctx, sp, x, y, length, angle = 0, opts = {}) {
     ctx.save();
     bodyPath(ctx, L, D, shape.snout);
     ctx.clip();
-    ctx.globalAlpha = 0.16;
+    ctx.globalAlpha = 0.24;
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
     ctx.ellipse(L * 0.02, -D * 0.24, L * 0.4, D * 0.2, -0.06, 0, Math.PI * 2);
     ctx.fill();
+    // Warm rim light along the back, so the fish lifts off the water.
+    ctx.globalAlpha = 0.55;
+    ctx.strokeStyle = 'rgba(255,236,190,0.9)';
+    ctx.lineWidth = Math.max(1.6, L * 0.016);
+    ctx.beginPath();
+    ctx.moveTo(L * 0.44, -D * 0.18);
+    ctx.quadraticCurveTo(L * 0.1, -D * 0.58, -L * 0.42, -D * 0.14);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
     // Overlapping scale arcs and a lateral line, so the flank reads
     // as a fish and not a balloon.
     ctx.globalAlpha = 0.20;

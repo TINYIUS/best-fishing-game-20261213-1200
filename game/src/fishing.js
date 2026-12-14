@@ -162,6 +162,7 @@ export class Fishing {
       if (this.castFraction < 0.3 && sp.maxKg > 2) w *= 0.35;
       if (this.frenzy && sp.rarity >= 3) w *= 2.6; // the big ones come up to feed
       if (s.spot.id === 'wreck' && sp.maxKg > 2) w *= 1.5; // heavy fish shelter in the hull
+      if (s.luckySpot && s.spot.id === s.luckySpot.id && sp.rarity >= 3) w *= 2.3; // Lucky Lantern water
       pairs.push([sp, w]);
     }
     if (!pairs.length) return null;
@@ -495,8 +496,8 @@ export class Fishing {
     // Ambient fish, dimmer with depth and night — but present: the lake
     // should look inhabited at a glance.
     for (const f of this.ambient) {
-      const alpha = (0.52 - f.depth * 0.24) * (1 - pal.night * 0.4);
-      drawFish(ctx, f.species, f.x, f.y, Math.min(150, fishLengthPx(f.kg) * 0.78),
+      const alpha = (0.7 - f.depth * 0.26) * (1 - pal.night * 0.22);
+      drawFish(ctx, f.species, f.x, f.y, Math.min(165, fishLengthPx(f.kg) * 0.88),
         f.dir > 0 ? 0 : Math.PI,
         { tailPhase: f.tail, alpha, flip: f.dir < 0, aura: f.shadow ? 'gold' : null });
     }

@@ -37,6 +37,7 @@ export function stageShot(name, state, fishing, particles) {
     state.day = 3;
     state.hour = 18.3;
     state.spot = SPOTS[2];
+    state.luckySpot = SPOTS[2];
     state.bait = 'glow';
     state.baitCounts = { worm: 8, shrimp: 4, glow: 5, spoon: 1 };
     state.rod = RODS[1];
@@ -59,11 +60,11 @@ export function stageShot(name, state, fishing, particles) {
       { species: species('koi'), kg: 1.5, x: 520, t: 0.62, dir: 1, height: 58 },
       { species: species('dace'), kg: 0.35, x: 1140, t: 0.2, dir: -1, height: 52 },
     ];
-    particles.splash(770, 302, 44, 1.7);
+    particles.splash(770, 302, 60, 1.9);
     particles.splash(1010, 302, 18, 1.1);
     particles.splash(552, 302, 14, 0.9);
     particles.ripple(770, 302, 1.9);
-    particles.sparkle(770, 210, 16, '#ffd76a');
+    particles.sparkle(770, 210, 24, '#ffd76a');
     return true;
   }
   if (name === 'bite') {
@@ -73,6 +74,7 @@ export function stageShot(name, state, fishing, particles) {
     state.hour = 6.7;
     state.weather = WEATHERS[2];
     state.spot = SPOTS[0];
+    state.luckySpot = SPOTS[0];
     state.bait = 'shrimp';
     state.baitCounts = { worm: 9, shrimp: 6, glow: 0, spoon: 0 };
     recordCatch(state, species('sunperch'), 0.58);
@@ -103,6 +105,7 @@ export function stageShot(name, state, fishing, particles) {
     state.day = 3;
     state.hour = 20.05;
     state.spot = SPOTS[2];
+    state.luckySpot = SPOTS[2];
     state.bait = 'glow';
     state.baitCounts = { worm: 8, shrimp: 4, glow: 5, spoon: 1 };
     stockCreel(state);
@@ -127,6 +130,38 @@ export function stageShot(name, state, fishing, particles) {
     state.order = { species: species('pike'), count: 2, bonus: 95, got: 1 };
     state.panel = 'shop';
     state.shopTab = 'bait';
+    return true;
+  }
+  if (name === 'catch') {
+    // Night at the Sunken Wreck, Lucky Lantern water: the trophy
+    // Lanternfish just landed — card up, order filled, streak alive.
+    state.day = 3;
+    state.hour = 20.4;
+    state.spot = SPOTS[3];
+    state.luckySpot = SPOTS[3];
+    state.bait = 'glow';
+    state.baitCounts = { worm: 8, shrimp: 4, glow: 4, spoon: 1 };
+    state.rod = RODS[1];
+    state.line = LINES[1];
+    state.ownedRods = ['bamboo', 'carbon'];
+    state.ownedLines = ['cotton', 'braided'];
+    stockCreel(state);
+    state.streak = 7;
+    state.bestStreak = 7;
+    state.order = { species: species('lantern'), count: 1, bonus: 95, got: 1 };
+    state.orderDone = true;
+    state.shotCatchCard = {
+      species: species('lantern'), kg: 1.31, value: 168, isNew: false,
+      isBest: true, orderPaid: 95, trophy: true, streak: 7, streakBonus: 42, age: 0.5,
+    };
+    fishing.jumpers = [
+      { species: species('moonfin'), kg: 1.2, x: 980, t: 0.42, dir: -1, height: 70 },
+      { species: species('eel'), kg: 0.8, x: 520, t: 0.6, dir: 1, height: 54 },
+    ];
+    particles.splash(300, 302, 36, 1.4);
+    particles.ripple(300, 302, 1.6);
+    particles.sparkle(300, 230, 22, '#ffd76a');
+    fishing.floatText('TROPHY!', 300, 180, '#ffd76a', 40);
     return true;
   }
   if (name === 'ledger') {

@@ -32,7 +32,8 @@ night, and the water, the sky and the fish all change with the hour.
 - **Frenzies, streaks, trophies** — now and then the lake erupts in a
   feeding frenzy: everything bites and the big ones rise. Land fish back
   to back to build a streak the inn tips up to +50% for; trophy-class fish
-  (gold halo) are worth ×1.6.
+  (gold halo) are worth ×1.6. Each day one spot is ★ Lucky Lantern water,
+  where rare fish gather under drifting paper lanterns.
 - **Bait and gear** — Q cycles bait (worm, river shrimp, glow grub, the
   golden spoon). The tackle shop (B) sells bait, longer rods and more
   forgiving lines; sell the creel there.
@@ -52,7 +53,7 @@ node serve.ts          # serves game/ at http://localhost:8080
 
 Or open `game/index.html` through any static file server. No build step, no
 network requests. Add `?seed=anything` for a repeatable day, or
-`?shot=cover|bite|log|shop` for the staged screenshot scenes.
+`?shot=cover|bite|log|catch` for the staged screenshot scenes.
 
 ## Layout
 
@@ -64,6 +65,7 @@ network requests. Add `?seed=anything` for a repeatable day, or
 - `main.ts` — the hand-in: copies `game/` and `screenshots/` to the output
   directory and writes `dossier.json` via `vendor/makefun-game.ts`.
 - `screenshots/` — four real renders: the King Carp leaping mid-frenzy at
-  dusk, the rainy dawn bite, the catch log, and the tackle shop.
+  dusk, the rainy dawn bite, the catch log, and a trophy Lanternfish
+  landed at the Sunken Wreck at night.
 
 MIT licensed; see `LICENSE`.
